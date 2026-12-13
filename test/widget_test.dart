@@ -12,7 +12,7 @@ import 'package:wartegsansanbahari/main.dart';
 
 void main() {
   testWidgets('Menampilkan Login di Form', (WidgetTester tester) async {
-    await tester.pumpWidget(const WartegSanSanBahariApp());
+    await tester.pumpWidget(const wartegsansanbahariApp());
 
     expect(find.text('Masuk'), findsOneWidget);
     expect(find.byKey(const Key('emailField')), findsOneWidget);

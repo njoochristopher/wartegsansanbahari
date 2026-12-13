@@ -17,6 +17,6 @@ class BahanBakuModel {
             nama: (json['nama'] ?? json['name'] ?? '').toString(),
             jumlah: int.tryParse((json['jumlah'] ?? json['quantity'] ?? 0).toString()) ?? 0,
             satuan: (json['satuan'] ?? json['unit'] ?? '').toString(),
-        )
+        );
     }
 }
