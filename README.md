@@ -1,17 +1,90 @@
-# wartegsansanbahari
+# Warteg Sansan Bahari
 
-A new Flutter project.
+Aplikasi Flutter untuk ringkasan operasional, pengelolaan stok bahan baku, dan pencatatan transaksi melalui REST API.
 
-## Getting Started
+## Menjalankan dan menguji
 
-This project is a starting point for a Flutter application.
+```powershell
+flutter pub get
+flutter test
+flutter run
+```
 
-A few resources to get you started if this is your first Flutter project:
+Server API yang digunakan aplikasi berjalan pada `http://127.0.0.1:8000`. Untuk Android Emulator, alamat host komputer biasanya `http://10.0.2.2:8000`; untuk perangkat fisik, gunakan alamat IP LAN komputer dan pastikan perangkat dapat mengakses server. Sesuaikan `ApiService.baseUrl` di `lib/services/api_services.dart` jika targetnya bukan Windows/desktop lokal.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Rancangan data dan kontrak API
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Skema berikut merupakan rancangan berdasarkan field yang dipakai aplikasi, bukan migrasi database yang sudah diterapkan pada server. Sesuaikan tipe ID, autentikasi, dan aturan relasi dengan implementasi backend.
+
+```sql
+CREATE TABLE bahan_baku (
+    id       INTEGER PRIMARY KEY,
+    nama     VARCHAR(120) NOT NULL,
+    jumlah   INTEGER NOT NULL CHECK (jumlah >= 0),
+    satuan   VARCHAR(30) NOT NULL
+);
+
+CREATE TABLE transaksi (
+    id          INTEGER PRIMARY KEY,
+    nama_menu   VARCHAR(120) NOT NULL,
+    jumlah      INTEGER NOT NULL CHECK (jumlah > 0),
+    total_harga DECIMAL(12, 2) NOT NULL CHECK (total_harga >= 0),
+    tanggal     DATE NOT NULL
+);
+```
+
+| Operasi | Endpoint | JSON utama |
+| --- | --- | --- |
+| Login | `POST /login` | `{ "email": "pemilik@example.com", "password": "..." }` |
+| Daftar stok | `GET /bahan-baku` | `{ "data": [{ "id": 1, "nama": "Beras", "jumlah": 5, "satuan": "kg" }] }` |
+| Tambah stok | `POST /bahan-baku` | `{ "nama": "Beras", "jumlah": 5, "satuan": "kg" }` |
+| Ubah stok | `PUT /bahan-baku/{id}` | field bahan baku yang diperbarui |
+| Hapus stok | `DELETE /bahan-baku/{id}` | respons sukses, termasuk respons kosong |
+| Daftar transaksi | `GET /transaksi` | `{ "data": [{ "id": 1, "nama_menu": "Nasi Ayam", "jumlah": 2, "total_harga": 30000, "tanggal": "2026-12-14" }] }` |
+| Tambah transaksi | `POST /transaksi` | `{ "nama_menu": "Nasi Ayam", "jumlah": 2, "total_harga": 30000, "tanggal": "2026-12-14" }` |
+| Ubah transaksi | `PUT /transaksi/{id}` | field transaksi yang diperbarui |
+| Hapus transaksi | `DELETE /transaksi/{id}` | respons sukses, termasuk respons kosong |
+
+Respons daftar dapat menggunakan key `data`, `items`, atau `results`. Jika login mengembalikan token, permintaan data mengirimkannya sebagai `Authorization: Bearer <token>`. JSON transaksi menggunakan `nama_menu`, `jumlah`, `total_harga`, dan `tanggal`.
+
+## Wireframe dan navigasi
+
+```text
++-------------------------+     berhasil login
+| LOGIN                   | ------------------------+
+| Logo / nama warteg      |                         v
+| Email                   |     +---------------------------+
+| Password                |     | RINGKASAN OPERASIONAL     |
+| [ Masuk ]               |     | stok | stok kritis       |
++-------------------------+     | transaksi | omzet        |
+                                +---------------------------+
+                                | Ringkasan | Stok | Transaksi |
+                                +---------------------------+
+                                      |          |
+                                      v          v
+                                +----------+  +--------------+
+                                | Daftar   |  | Daftar       |
+                                | bahan    |  | transaksi    |
+                                | [+ Tambah]| | [+ Tambah]  |
+                                +----+-----+  +------+-------+
+                                     v               v
+                                Form bahan      Form transaksi
+                                tambah/ubah     tambah/ubah
+```
+
+Navigasi utama memakai tiga tab bawah: **Ringkasan**, **Stok**, dan **Transaksi**. Login sukses membuka dashboard; tombol keluar meminta konfirmasi lalu kembali ke login. Setiap daftar mendukung refresh, tambah, ubah, dan hapus dengan konfirmasi sebelum penghapusan.
+
+## Pengujian black-box
+
+Pengujian terotomasi memakai widget test dan `MockClient`, sehingga menguji tampilan serta kontrak permintaan tanpa bergantung pada server API sungguhan.
+
+| Skenario | Hasil yang diharapkan | Cara verifikasi |
+| --- | --- | --- |
+| Membuka aplikasi | Form login, email, password, tombol login tampil | `test/widget_test.dart` |
+| Membaca daftar bahan | Token Bearer dikirim dan JSON dipetakan ke model | `test/api_services_test.dart` |
+| Login ditolak dengan HTTP 200 | Pesan kegagalan API tetap ditampilkan sebagai error | `test/api_services_test.dart` |
+| Menambah dan mengubah stok | Metode, endpoint, payload JSON, dan token sesuai kontrak | `test/api_services_test.dart` |
+| Menghapus stok | `DELETE /bahan-baku/{id}` dikirim dengan token | `test/api_services_test.dart` |
+| Jumlah stok nol | Form menampilkan status “Stok habis” | `test/stock_form_test.dart` |
+
+Uji alur end-to-end dengan server nyata, pemeriksaan screenshot emulator/perangkat, dan umpan balik stakeholder belum dilakukan. Jangan menganggap rancangan skema atau kontrak di atas sebagai hasil konfirmasi stakeholder; validasikan endpoint dan wireframe bersama pemilik warteg sebelum rilis.
