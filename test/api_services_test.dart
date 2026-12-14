@@ -4,41 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wartegsansanbahari/models/bahanbaku.dart';
-import 'package:wartegsansanbahari/models/login.dart';
 import 'package:wartegsansanbahari/services/api_services.dart';
 
 void main() {
-  test('menolak login gagal walau server membalas HTTP 200', () async {
-    final service = ApiService(
-      client: MockClient(
-        (_) async => http.Response(
-          jsonEncode({'success': false, 'message': 'Kredensial tidak valid'}),
-          200,
-          headers: {'content-type': 'application/json'},
-        ),
-      ),
-    );
-
-    await expectLater(
-      service.login(
-        const UserModel(email: 'user@example.com', password: 'wrong-password'),
-      ),
-      throwsA(
-        isA<Exception>().having(
-          (error) => error.toString(),
-          'message',
-          contains('Kredensial tidak valid'),
-        ),
-      ),
-    );
-  });
-
-  test('mengirim bearer token dan membaca daftar stok API', () async {
+  test('membaca daftar stok API tanpa autentikasi', () async {
     final service = ApiService(
       client: MockClient((request) async {
         expect(request.method, 'GET');
         expect(request.url.path, '/bahan-baku');
-        expect(request.headers['authorization'], 'Bearer access-token');
+        expect(request.headers.containsKey('authorization'), isFalse);
         return http.Response(
           jsonEncode({
             'data': [
@@ -51,7 +25,7 @@ void main() {
       }),
     );
 
-    final items = await service.getBahanBaku(token: 'access-token');
+    final items = await service.getBahanBaku();
 
     expect(items, hasLength(1));
     expect(items.single.id, '12');
@@ -80,8 +54,8 @@ void main() {
       satuan: 'kg',
     );
 
-    await service.createBahanBaku(item, token: 'access-token');
-    await service.updateBahanBaku(item, token: 'access-token');
+    await service.createBahanBaku(item);
+    await service.updateBahanBaku(item);
 
     expect(requests.map((request) => request.method), ['POST', 'PUT']);
     expect(requests.map((request) => request.url.path), [
@@ -89,10 +63,15 @@ void main() {
       '/bahan-baku/12',
     ]);
     expect(jsonDecode(requests.first.body), item.toJson());
-    expect(requests.first.headers['authorization'], 'Bearer access-token');
+    expect(
+      requests.every(
+        (request) => !request.headers.containsKey('authorization'),
+      ),
+      isTrue,
+    );
   });
 
-  test('menghapus bahan baku dengan endpoint dan token yang benar', () async {
+  test('menghapus bahan baku tanpa autentikasi', () async {
     late http.Request received;
     final service = ApiService(
       client: MockClient((request) async {
@@ -101,10 +80,10 @@ void main() {
       }),
     );
 
-    await service.deleteBahanBaku('12', token: 'access-token');
+    await service.deleteBahanBaku('12');
 
     expect(received.method, 'DELETE');
     expect(received.url.path, '/bahan-baku/12');
-    expect(received.headers['authorization'], 'Bearer access-token');
+    expect(received.headers.containsKey('authorization'), isFalse);
   });
 }

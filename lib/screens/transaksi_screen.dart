@@ -4,9 +4,7 @@ import '../models/transaksi.dart';
 import '../services/api_services.dart';
 
 class TransaksiScreen extends StatefulWidget {
-  const TransaksiScreen({super.key, this.token});
-
-  final String? token;
+  const TransaksiScreen({super.key});
 
   @override
   State<TransaksiScreen> createState() => _TransaksiScreenState();
@@ -30,7 +28,7 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
       _error = null;
     });
     try {
-      final items = await _api.getTransaksi(token: widget.token);
+      final items = await _api.getTransaksi();
       if (mounted) setState(() => _items = items);
     } catch (error) {
       if (mounted) setState(() => _error = _errorText(error));
@@ -50,13 +48,15 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
 
     try {
       if (item == null) {
-        await _api.createTransaksi(result, token: widget.token);
+        await _api.createTransaksi(result);
       } else {
-        await _api.updateTransaksi(result, token: widget.token);
+        await _api.updateTransaksi(result);
       }
       await _loadItems();
       if (mounted) {
-        _showMessage(item == null ? 'Transaksi ditambahkan' : 'Transaksi diperbarui');
+        _showMessage(
+          item == null ? 'Transaksi ditambahkan' : 'Transaksi diperbarui',
+        );
       }
     } catch (error) {
       if (mounted) _showMessage(_errorText(error), isError: true);
@@ -83,7 +83,7 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
     );
     if (confirmed != true) return;
     try {
-      await _api.deleteTransaksi(item.id, token: widget.token);
+      await _api.deleteTransaksi(item.id);
       await _loadItems();
       if (mounted) _showMessage('Transaksi dihapus');
     } catch (error) {
@@ -108,57 +108,51 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
         child: _loading && _items.isEmpty
             ? const Center(child: CircularProgressIndicator())
             : _error != null && _items.isEmpty
-                ? ListView(
-                    children: [
-                      const SizedBox(height: 100),
-                      _ErrorState(message: _error!, onRetry: _loadItems),
-                    ],
-                  )
-                : _items.isEmpty
-                    ? ListView(
-                        children: const [
-                          SizedBox(height: 100),
-                          Icon(Icons.receipt_long_outlined, size: 56),
-                          SizedBox(height: 12),
-                          Center(child: Text('Belum ada transaksi')),
-                        ],
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: _items.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 4),
-                        itemBuilder: (context, index) {
-                          final item = _items[index];
-                          return Card(
-                            child: ListTile(
-                              leading: const CircleAvatar(
-                                child: Icon(Icons.receipt_long),
-                              ),
-                              title: Text(item.namaMenu),
-                              subtitle: Text(
-                                '${item.tanggal}  |  ${item.jumlah} porsi'
-                                '  |  Rp ${item.totalHarga.toStringAsFixed(0)}',
-                              ),
-                              trailing: PopupMenuButton<String>(
-                                onSelected: (action) {
-                                  if (action == 'edit') _editItem(item);
-                                  if (action == 'delete') _deleteItem(item);
-                                },
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(
-                                    value: 'edit',
-                                    child: Text('Ubah'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'delete',
-                                    child: Text('Hapus'),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
+            ? ListView(
+                children: [
+                  const SizedBox(height: 100),
+                  _ErrorState(message: _error!, onRetry: _loadItems),
+                ],
+              )
+            : _items.isEmpty
+            ? ListView(
+                children: const [
+                  SizedBox(height: 100),
+                  Icon(Icons.receipt_long_outlined, size: 56),
+                  SizedBox(height: 12),
+                  Center(child: Text('Belum ada transaksi')),
+                ],
+              )
+            : ListView.separated(
+                padding: const EdgeInsets.all(12),
+                itemCount: _items.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 4),
+                itemBuilder: (context, index) {
+                  final item = _items[index];
+                  return Card(
+                    child: ListTile(
+                      leading: const CircleAvatar(
+                        child: Icon(Icons.receipt_long),
                       ),
+                      title: Text(item.namaMenu),
+                      subtitle: Text(
+                        '${item.tanggal}  |  ${item.jumlah} porsi'
+                        '  |  Rp ${item.totalHarga.toStringAsFixed(0)}',
+                      ),
+                      trailing: PopupMenuButton<String>(
+                        onSelected: (action) {
+                          if (action == 'edit') _editItem(item);
+                          if (action == 'delete') _deleteItem(item);
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'edit', child: Text('Ubah')),
+                          PopupMenuItem(value: 'delete', child: Text('Hapus')),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _editItem(),
@@ -284,7 +278,9 @@ class _TransaksiFormState extends State<_TransaksiForm> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _totalHarga,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(
                 labelText: 'Total harga (Rp)',
                 border: OutlineInputBorder(),
@@ -312,10 +308,7 @@ class _TransaksiFormState extends State<_TransaksiForm> {
                   : null,
             ),
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _submit,
-              child: const Text('Simpan'),
-            ),
+            FilledButton(onPressed: _submit, child: const Text('Simpan')),
           ],
         ),
       ),

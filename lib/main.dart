@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'screens/login_screen.dart';
+import 'screens/dashboard_screen.dart';
 
 void main() {
   runApp(const KantinApp());
@@ -24,7 +24,7 @@ class KantinApp extends StatelessWidget {
           border: OutlineInputBorder(),
         ),
       ),
-      home: const LoginScreen(),
+      home: const DashboardScreen(),
     );
   }
 }

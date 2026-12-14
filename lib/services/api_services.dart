@@ -4,13 +4,11 @@ import 'dart:async';
 import 'package:http/http.dart' as http;
 
 import '../models/bahanbaku.dart';
-import '../models/login.dart';
 import '../models/transaksi.dart';
 
 class ApiService {
   // Use 10.0.2.2 instead of 127.0.0.1 on the Android emulator.
   static const String baseUrl = 'http://127.0.0.1:8000';
-  static const String loginPath = '/login';
   static const String bahanBakuPath = '/bahan-baku';
   static const String transaksiPath = '/transaksi';
   static const Duration timeout = Duration(seconds: 15);
@@ -19,136 +17,63 @@ class ApiService {
 
   final http.Client _client;
 
-  Future<UserModel> login(UserModel user) async {
-    try {
-      final response = await _client
-          .post(
-            Uri.parse('$baseUrl$loginPath'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-            },
-            body: jsonEncode(user.toJson()),
-          )
-          .timeout(timeout);
-
-      final Map<String, dynamic> body = _decodeResponse(response);
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        if (body['success'] == false) {
-          throw Exception(_messageFromBody(body, 'Login gagal'));
-        }
-        return UserModel.fromJson(body);
-      }
-
-      throw Exception(
-        _messageFromBody(
-          body,
-          'Login gagal (HTTP ${response.statusCode})',
-        ),
-      );
-    } on http.ClientException catch (error) {
-      throw Exception('Tidak dapat terhubung ke server: ${error.message}');
-    } on TimeoutException {
-      throw Exception('Server tidak merespons dalam 15 detik');
-    } on FormatException {
-      throw Exception('Respons server tidak valid');
-    }
-  }
-
-  Future<UserModel> loginWithCredentials({
-    required String email,
-    required String password,
-  }) {
-    return login(UserModel(email: email, password: password));
-  }
-
-  Future<List<BahanBakuModel>> getBahanBaku({String? token}) async {
-    final body = await _request('GET', bahanBakuPath, token: token);
+  Future<List<BahanBakuModel>> getBahanBaku() async {
+    final body = await _request('GET', bahanBakuPath);
     return _listFromBody(body)
         .map(BahanBakuModel.fromJson)
         .toList(growable: false);
   }
 
-  Future<BahanBakuModel> createBahanBaku(
-    BahanBakuModel item, {
-    String? token,
-  }) async {
-    final body = await _request(
-      'POST',
-      bahanBakuPath,
-      token: token,
-      payload: item.toJson(),
-    );
+  Future<BahanBakuModel> createBahanBaku(BahanBakuModel item) async {
+    final body = await _request('POST', bahanBakuPath, payload: item.toJson());
     return BahanBakuModel.fromJson(_objectFromBody(body));
   }
 
-  Future<BahanBakuModel> updateBahanBaku(
-    BahanBakuModel item, {
-    String? token,
-  }) async {
+  Future<BahanBakuModel> updateBahanBaku(BahanBakuModel item) async {
     final body = await _request(
       'PUT',
       '$bahanBakuPath/${Uri.encodeComponent(item.id)}',
-      token: token,
       payload: item.toJson(),
     );
     return BahanBakuModel.fromJson(_objectFromBody(body));
   }
 
-  Future<void> deleteBahanBaku(String id, {String? token}) async {
-    await _request(
-      'DELETE',
-      '$bahanBakuPath/${Uri.encodeComponent(id)}',
-      token: token,
-    );
+  Future<void> deleteBahanBaku(String id) async {
+    await _request('DELETE', '$bahanBakuPath/${Uri.encodeComponent(id)}');
   }
 
-  Future<List<TransaksiModel>> getTransaksi({String? token}) async {
-    final body = await _request('GET', transaksiPath, token: token);
+  Future<List<TransaksiModel>> getTransaksi() async {
+    final body = await _request('GET', transaksiPath);
     return _listFromBody(body)
         .map(TransaksiModel.fromJson)
         .toList(growable: false);
   }
 
-  Future<TransaksiModel> createTransaksi(
-    TransaksiModel transaksi, {
-    String? token,
-  }) async {
+  Future<TransaksiModel> createTransaksi(TransaksiModel transaksi) async {
     final body = await _request(
       'POST',
       transaksiPath,
-      token: token,
       payload: transaksi.toJson(),
     );
     return TransaksiModel.fromJson(_objectFromBody(body));
   }
 
-  Future<TransaksiModel> updateTransaksi(
-    TransaksiModel transaksi, {
-    String? token,
-  }) async {
+  Future<TransaksiModel> updateTransaksi(TransaksiModel transaksi) async {
     final body = await _request(
       'PUT',
       '$transaksiPath/${Uri.encodeComponent(transaksi.id)}',
-      token: token,
       payload: transaksi.toJson(),
     );
     return TransaksiModel.fromJson(_objectFromBody(body));
   }
 
-  Future<void> deleteTransaksi(String id, {String? token}) async {
-    await _request(
-      'DELETE',
-      '$transaksiPath/${Uri.encodeComponent(id)}',
-      token: token,
-    );
+  Future<void> deleteTransaksi(String id) async {
+    await _request('DELETE', '$transaksiPath/${Uri.encodeComponent(id)}');
   }
 
   Future<Map<String, dynamic>> _request(
     String method,
     String path, {
-    String? token,
     Map<String, dynamic>? payload,
   }) async {
     try {
@@ -156,7 +81,6 @@ class ApiService {
         ..headers.addAll({
           'Accept': 'application/json',
           if (payload != null) 'Content-Type': 'application/json',
-          if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
         });
       if (payload != null) request.body = jsonEncode(payload);
 
@@ -192,7 +116,9 @@ class ApiService {
       return Map<String, dynamic>.from(decoded);
     }
     if (decoded is List) return {'data': decoded};
-    throw const FormatException('Respons API harus berupa JSON object atau array');
+    throw const FormatException(
+      'Respons API harus berupa JSON object atau array',
+    );
   }
 
   List<Map<String, dynamic>> _listFromBody(Map<String, dynamic> body) {

@@ -21,11 +21,11 @@ flutter test
 flutter run
 ```
 
-Server API yang digunakan aplikasi berjalan pada `http://127.0.0.1:8000`. Untuk Android Emulator, alamat host komputer biasanya `http://10.0.2.2:8000`; untuk perangkat fisik, gunakan alamat IP LAN komputer dan pastikan perangkat dapat mengakses server. Sesuaikan `ApiService.baseUrl` di `lib/services/api_services.dart` jika targetnya bukan Windows/desktop lokal.
+Server API yang digunakan aplikasi berjalan pada `http://127.0.0.1:8000`. Untuk Android Emulator, alamat host komputer biasanya `http://10.0.2.2:8000`; untuk perangkat fisik, gunakan alamat IP LAN komputer dan pastikan perangkat dapat mengakses server. Sesuaikan `ApiService.baseUrl` di `lib/services/api_services.dart` jika targetnya bukan Windows/desktop lokal. Aplikasi langsung membuka dashboard tanpa login; endpoint API harus mengizinkan permintaan tanpa autentikasi.
 
 ## Rancangan data dan kontrak API
 
-Skema berikut merupakan rancangan berdasarkan field yang dipakai aplikasi, bukan migrasi database yang sudah diterapkan pada server. Sesuaikan tipe ID, autentikasi, dan aturan relasi dengan implementasi backend.
+Skema berikut merupakan rancangan berdasarkan field yang dipakai aplikasi, bukan migrasi database yang sudah diterapkan pada server. Sesuaikan tipe ID dan aturan relasi dengan implementasi backend.
 
 ```sql
 CREATE TABLE bahan_baku (
@@ -46,7 +46,6 @@ CREATE TABLE transaksi (
 
 | Operasi | Endpoint | JSON utama |
 | --- | --- | --- |
-| Login | `POST /login` | `{ "email": "pemilik@example.com", "password": "..." }` |
 | Daftar stok | `GET /bahan-baku` | `{ "data": [{ "id": 1, "nama": "Beras", "jumlah": 5, "satuan": "kg" }] }` |
 | Tambah stok | `POST /bahan-baku` | `{ "nama": "Beras", "jumlah": 5, "satuan": "kg" }` |
 | Ubah stok | `PUT /bahan-baku/{id}` | field bahan baku yang diperbarui |
@@ -56,34 +55,29 @@ CREATE TABLE transaksi (
 | Ubah transaksi | `PUT /transaksi/{id}` | field transaksi yang diperbarui |
 | Hapus transaksi | `DELETE /transaksi/{id}` | respons sukses, termasuk respons kosong |
 
-Respons daftar dapat menggunakan key `data`, `items`, atau `results`. Jika login mengembalikan token, permintaan data mengirimkannya sebagai `Authorization: Bearer <token>`. JSON transaksi menggunakan `nama_menu`, `jumlah`, `total_harga`, dan `tanggal`.
+Respons daftar dapat menggunakan key `data`, `items`, atau `results`. JSON transaksi menggunakan `nama_menu`, `jumlah`, `total_harga`, dan `tanggal`. Karena login dihilangkan, endpoint pada versi proyek ini tidak mengirim atau mensyaratkan token.
 
 ## Wireframe dan navigasi
 
 ```text
-+-------------------------+     berhasil login
-| LOGIN                   | ------------------------+
-| Logo / nama warteg      |                         v
-| Email                   |     +---------------------------+
-| Password                |     | RINGKASAN OPERASIONAL     |
-| [ Masuk ]               |     | stok | stok kritis       |
-+-------------------------+     | transaksi | omzet        |
-                                +---------------------------+
-                                | Ringkasan | Stok | Transaksi |
-                                +---------------------------+
-                                      |          |
-                                      v          v
-                                +----------+  +--------------+
-                                | Daftar   |  | Daftar       |
-                                | bahan    |  | transaksi    |
-                                | [+ Tambah]| | [+ Tambah]  |
-                                +----+-----+  +------+-------+
-                                     v               v
-                                Form bahan      Form transaksi
-                                tambah/ubah     tambah/ubah
++---------------------------+
+| RINGKASAN OPERASIONAL     |
+| stok | stok kritis        |
+| transaksi | omzet         |
++---------------------------+
+| Ringkasan | Stok | Transaksi |
++---------------------------+
+       |           |
+       v           v
+  Daftar bahan   Daftar transaksi
+  [+ Tambah]     [+ Tambah]
+       |           |
+       v           v
+  Form stok      Form transaksi
+  tambah/ubah    tambah/ubah
 ```
 
-Navigasi utama memakai tiga tab bawah: **Ringkasan**, **Stok**, dan **Transaksi**. Login sukses membuka dashboard; tombol keluar meminta konfirmasi lalu kembali ke login. Setiap daftar mendukung refresh, tambah, ubah, dan hapus dengan konfirmasi sebelum penghapusan.
+Navigasi utama memakai tiga tab bawah: **Ringkasan**, **Stok**, dan **Transaksi**. Aplikasi langsung membuka dashboard tanpa formulir login atau tombol keluar. Setiap daftar mendukung refresh, tambah, ubah, dan hapus dengan konfirmasi sebelum penghapusan.
 
 ## Pengujian black-box
 
@@ -91,11 +85,10 @@ Pengujian terotomasi memakai widget test dan `MockClient`, sehingga menguji tamp
 
 | Skenario | Hasil yang diharapkan | Cara verifikasi |
 | --- | --- | --- |
-| Membuka aplikasi | Form login, email, password, tombol login tampil | `test/widget_test.dart` |
-| Membaca daftar bahan | Token Bearer dikirim dan JSON dipetakan ke model | `test/api_services_test.dart` |
-| Login ditolak dengan HTTP 200 | Pesan kegagalan API tetap ditampilkan sebagai error | `test/api_services_test.dart` |
-| Menambah dan mengubah stok | Metode, endpoint, payload JSON, dan token sesuai kontrak | `test/api_services_test.dart` |
-| Menghapus stok | `DELETE /bahan-baku/{id}` dikirim dengan token | `test/api_services_test.dart` |
+| Membuka aplikasi | Dashboard tampil langsung tanpa login | `test/widget_test.dart` |
+| Membaca daftar bahan | JSON dipetakan ke model tanpa token autentikasi | `test/api_services_test.dart` |
+| Menambah dan mengubah stok | Metode, endpoint, dan payload JSON sesuai kontrak | `test/api_services_test.dart` |
+| Menghapus stok | `DELETE /bahan-baku/{id}` dikirim tanpa autentikasi | `test/api_services_test.dart` |
 | Jumlah stok nol | Form menampilkan status “Stok habis” | `test/stock_form_test.dart` |
 
 Uji alur end-to-end dengan server nyata, pemeriksaan screenshot emulator/perangkat, dan umpan balik stakeholder belum dilakukan. Jangan menganggap rancangan skema atau kontrak di atas sebagai hasil konfirmasi stakeholder; validasikan endpoint dan wireframe bersama pemilik warteg sebelum rilis.

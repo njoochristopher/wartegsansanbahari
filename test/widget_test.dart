@@ -4,12 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wartegsansanbahari/main.dart';
 
 void main() {
-  testWidgets('menampilkan formulir login aplikasi', (tester) async {
+  testWidgets('membuka dashboard tanpa meminta login', (tester) async {
     await tester.pumpWidget(const KantinApp());
 
-    expect(find.text('Masuk'), findsOneWidget);
-    expect(find.byKey(const Key('emailField')), findsOneWidget);
-    expect(find.byKey(const Key('passwordField')), findsOneWidget);
-    expect(find.byKey(const Key('loginButton')), findsOneWidget);
+    expect(find.text('Ringkasan Operasional'), findsOneWidget);
+    expect(find.text('Ringkasan'), findsOneWidget);
+    expect(find.text('Masuk'), findsNothing);
+    expect(find.byIcon(Icons.logout), findsNothing);
   });
 }

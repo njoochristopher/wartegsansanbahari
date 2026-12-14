@@ -5,16 +5,16 @@ import '../services/api_services.dart';
 import 'tambah_edit_stok_screen.dart';
 
 class StokBahanBakuScreen extends StatefulWidget {
-  const StokBahanBakuScreen({super.key, this.token});
+  const StokBahanBakuScreen({super.key, this.api});
 
-  final String? token;
+  final ApiService? api;
 
   @override
   State<StokBahanBakuScreen> createState() => _StokBahanBakuScreenState();
 }
 
 class _StokBahanBakuScreenState extends State<StokBahanBakuScreen> {
-  final _api = ApiService();
+  late final ApiService _api;
   List<BahanBakuModel> _items = [];
   bool _loading = true;
   String? _error;
@@ -23,6 +23,7 @@ class _StokBahanBakuScreenState extends State<StokBahanBakuScreen> {
   @override
   void initState() {
     super.initState();
+    _api = widget.api ?? ApiService();
     _loadItems();
   }
 
@@ -32,7 +33,7 @@ class _StokBahanBakuScreenState extends State<StokBahanBakuScreen> {
       _error = null;
     });
     try {
-      final items = await _api.getBahanBaku(token: widget.token);
+      final items = await _api.getBahanBaku();
       if (mounted) setState(() => _items = items);
     } catch (error) {
       if (mounted) setState(() => _error = _errorText(error));
@@ -52,9 +53,9 @@ class _StokBahanBakuScreenState extends State<StokBahanBakuScreen> {
 
     try {
       if (item == null) {
-        await _api.createBahanBaku(result, token: widget.token);
+        await _api.createBahanBaku(result);
       } else {
-        await _api.updateBahanBaku(result, token: widget.token);
+        await _api.updateBahanBaku(result);
       }
       await _loadItems();
       if (mounted) {
@@ -87,7 +88,7 @@ class _StokBahanBakuScreenState extends State<StokBahanBakuScreen> {
     );
     if (confirmed != true) return;
     try {
-      await _api.deleteBahanBaku(item.id, token: widget.token);
+      await _api.deleteBahanBaku(item.id);
       await _loadItems();
       if (mounted) _showMessage('Bahan baku dihapus');
     } catch (error) {
@@ -110,7 +111,6 @@ class _StokBahanBakuScreenState extends State<StokBahanBakuScreen> {
           jumlah: item.jumlah + amount,
           satuan: item.satuan,
         ),
-        token: widget.token,
       );
       await _loadItems();
       if (mounted) {
