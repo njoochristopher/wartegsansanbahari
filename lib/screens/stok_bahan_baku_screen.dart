@@ -18,6 +18,7 @@ class _StokBahanBakuScreenState extends State<StokBahanBakuScreen> {
   List<BahanBakuModel> _items = [];
   bool _loading = true;
   String? _error;
+  bool _showNeedsRestock = false;
 
   @override
   void initState() {
@@ -57,7 +58,9 @@ class _StokBahanBakuScreenState extends State<StokBahanBakuScreen> {
       }
       await _loadItems();
       if (mounted) {
-        _showMessage(item == null ? 'Bahan baku ditambahkan' : 'Stok diperbarui');
+        _showMessage(
+          item == null ? 'Bahan baku ditambahkan' : 'Stok diperbarui',
+        );
       }
     } catch (error) {
       if (mounted) _showMessage(_errorText(error), isError: true);
@@ -92,6 +95,32 @@ class _StokBahanBakuScreenState extends State<StokBahanBakuScreen> {
     }
   }
 
+  Future<void> _restockItem(BahanBakuModel item) async {
+    final amount = await showDialog<int>(
+      context: context,
+      builder: (_) => const _RestockDialog(),
+    );
+    if (amount == null || !mounted) return;
+
+    try {
+      await _api.updateBahanBaku(
+        BahanBakuModel(
+          id: item.id,
+          nama: item.nama,
+          jumlah: item.jumlah + amount,
+          satuan: item.satuan,
+        ),
+        token: widget.token,
+      );
+      await _loadItems();
+      if (mounted) {
+        _showMessage('${item.nama} bertambah $amount ${item.satuan}');
+      }
+    } catch (error) {
+      if (mounted) _showMessage(_errorText(error), isError: true);
+    }
+  }
+
   void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -103,78 +132,170 @@ class _StokBahanBakuScreenState extends State<StokBahanBakuScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final needsRestock = _items
+        .where((item) => item.jumlah <= BahanBakuModel.batasStokMenipis)
+        .toList(growable: false);
+    final visibleItems = _showNeedsRestock ? needsRestock : _items;
+
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: _loadItems,
-        child: _loading && _items.isEmpty
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null && _items.isEmpty
-                ? ListView(
-                    children: [
-                      const SizedBox(height: 100),
-                      _ErrorState(message: _error!, onRetry: _loadItems),
-                    ],
-                  )
-                : _items.isEmpty
-                    ? ListView(
-                        children: const [
-                          SizedBox(height: 100),
-                          Icon(Icons.inventory_2_outlined, size: 56),
-                          SizedBox(height: 12),
-                          Center(child: Text('Belum ada data bahan baku')),
-                        ],
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: _items.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 4),
-                        itemBuilder: (context, index) {
-                          final item = _items[index];
-                          final isOutOfStock = item.jumlah == 0;
-                          final isLow = item.jumlah > 0 && item.jumlah <= 5;
-                          return Card(
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor: isOutOfStock || isLow
-                                    ? Theme.of(context).colorScheme.errorContainer
-                                    : Theme.of(context).colorScheme.primaryContainer,
-                                child: Icon(
-                                  isOutOfStock || isLow
-                                      ? Icons.warning_amber
-                                      : Icons.inventory_2,
-                                ),
-                              ),
-                              title: Text(item.nama),
-                              subtitle: Text(
-                                'Jumlah: ${item.jumlah} ${item.satuan}'
-                                '${isOutOfStock ? ' - STOK HABIS' : isLow ? ' - stok menipis' : ''}',
-                              ),
-                              trailing: PopupMenuButton<String>(
-                                onSelected: (action) {
-                                  if (action == 'edit') _editItem(item);
-                                  if (action == 'delete') _deleteItem(item);
-                                },
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(
-                                    value: 'edit',
-                                    child: Text('Ubah'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'delete',
-                                    child: Text('Hapus'),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
+        child: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.shopping_cart_outlined),
+                title: Text('${needsRestock.length} stok perlu diperiksa'),
+                subtitle: const Text(
+                  'Bahan makanan dan minuman yang habis atau menipis',
+                ),
+                trailing: IconButton(
+                  tooltip: 'Muat ulang stok',
+                  onPressed: _loadItems,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ),
+            ),
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  label: Text('Semua (${_items.length})'),
+                  selected: !_showNeedsRestock,
+                  onSelected: (_) => setState(() => _showNeedsRestock = false),
+                ),
+                ChoiceChip(
+                  label: Text('Perlu dibeli (${needsRestock.length})'),
+                  selected: _showNeedsRestock,
+                  onSelected: (_) => setState(() => _showNeedsRestock = true),
+                ),
+              ],
+            ),
+            if (_loading && _items.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(48),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_error != null && _items.isEmpty)
+              _ErrorState(message: _error!, onRetry: _loadItems)
+            else if (_items.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(48),
+                child: Center(child: Text('Belum ada data bahan baku')),
+              )
+            else if (visibleItems.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: Text('Tidak ada stok yang perlu dibeli')),
+              )
+            else
+              ...visibleItems.map((item) {
+                final isOutOfStock = item.jumlah == 0;
+                final isLow = item.jumlah <= BahanBakuModel.batasStokMenipis;
+                return Card(
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: isLow
+                          ? Theme.of(context).colorScheme.errorContainer
+                          : Theme.of(context).colorScheme.primaryContainer,
+                      child: Icon(
+                        isLow ? Icons.warning_amber : Icons.inventory_2,
                       ),
+                    ),
+                    title: Text(item.nama),
+                    subtitle: Text(
+                      'Jumlah: ${item.jumlah} ${item.satuan}'
+                      '${isOutOfStock
+                          ? ' - STOK HABIS'
+                          : isLow
+                          ? ' - stok menipis'
+                          : ''}',
+                    ),
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (action) {
+                        if (action == 'restock') _restockItem(item);
+                        if (action == 'edit') _editItem(item);
+                        if (action == 'delete') _deleteItem(item);
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'restock',
+                          child: Text('Catat belanja / tambah stok'),
+                        ),
+                        PopupMenuItem(value: 'edit', child: Text('Ubah')),
+                        PopupMenuItem(value: 'delete', child: Text('Hapus')),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+          ],
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _editItem(),
         icon: const Icon(Icons.add),
         label: const Text('Tambah bahan'),
       ),
+    );
+  }
+}
+
+class _RestockDialog extends StatefulWidget {
+  const _RestockDialog();
+
+  @override
+  State<_RestockDialog> createState() => _RestockDialogState();
+}
+
+class _RestockDialogState extends State<_RestockDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _amount = TextEditingController();
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Catat belanja bahan'),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _amount,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Jumlah yang dibeli',
+            helperText: 'Jumlah ini akan ditambahkan ke stok saat ini',
+          ),
+          validator: (value) {
+            final amount = int.tryParse(value ?? '');
+            if (amount == null || amount <= 0) {
+              return 'Masukkan jumlah lebih dari 0';
+            }
+            return null;
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_formKey.currentState?.validate() ?? false) {
+              Navigator.pop(context, int.parse(_amount.text));
+            }
+          },
+          child: const Text('Tambah ke stok'),
+        ),
+      ],
     );
   }
 }

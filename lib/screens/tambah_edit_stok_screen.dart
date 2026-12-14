@@ -132,10 +132,11 @@ class _TambahEditStokScreenState extends State<TambahEditStokScreen> {
     final stockCount = int.tryParse(_jumlah.text);
     final stockStatus = stockCount == 0
         ? 'Stok habis'
-        : stockCount != null && stockCount <= 5
+        : stockCount != null && stockCount <= BahanBakuModel.batasStokMenipis
         ? 'Stok menipis'
         : 'Stok tersedia';
-    final statusColor = stockCount != null && stockCount <= 5
+    final statusColor =
+        stockCount != null && stockCount <= BahanBakuModel.batasStokMenipis
         ? Theme.of(context).colorScheme.error
         : Theme.of(context).colorScheme.primary;
     final options = _catalog[_category]!;
@@ -217,7 +218,7 @@ class _TambahEditStokScreenState extends State<TambahEditStokScreen> {
                 Row(
                   children: [
                     Icon(
-                      stockCount <= 5
+                      stockCount <= BahanBakuModel.batasStokMenipis
                           ? Icons.warning_amber_outlined
                           : Icons.check_circle_outline,
                       color: statusColor,

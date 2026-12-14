@@ -1,4 +1,6 @@
 class BahanBakuModel {
+  static const int batasStokMenipis = 5;
+
   const BahanBakuModel({
     required this.id,
     required this.nama,

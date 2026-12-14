@@ -1,6 +1,17 @@
 # Warteg Sansan Bahari
 
-Aplikasi Flutter untuk ringkasan operasional, pengelolaan stok bahan baku, dan pencatatan transaksi melalui REST API.
+Aplikasi Flutter untuk Warteg Sansan Bahari. Prioritas pertama adalah pengelolaan stok bahan makanan dan minuman melalui REST API; aplikasi juga menyediakan ringkasan operasional dan pencatatan transaksi.
+
+## Dasar kebutuhan mitra
+
+Wawancara dengan Eka Murni (Koordinator) mengidentifikasi kendala pemantauan stok makanan/minuman dan kebutuhan membeli persediaan ke pasar. Mitra membutuhkan database untuk mengelola stok dan aplikasi pemesanan. Usaha menerima pembayaran tunai dan QRIS, sementara pelanggan membutuhkan proses pemilihan/pemesanan makanan yang lebih mudah.
+
+Prioritas pengerjaan proyek UAS:
+
+1. **Mendesak — aplikasi stok barang:** melihat jumlah persediaan, mengenali stok habis/menipis, dan mencatat tambahan jumlah setelah belanja.
+2. **Lanjutan — transaksi dan pemesanan:** menyempurnakan alur pemesanan pelanggan serta pencatatan transaksi tunai/QRIS setelah kebutuhan stok inti terpenuhi.
+
+Proyek ini memprioritaskan inventaris dan memakai REST API sebagai penghubung ke database server. Data stok tetap menggunakan field `id`, `nama`, `jumlah`, dan `satuan`; pencatatan belanja menggunakan endpoint update stok yang sudah ada, sehingga tidak memerlukan perubahan skema database. Batas stok menipis sebesar 5 masih nilai sementara dari implementasi aplikasi, bukan angka yang telah dikonfirmasi mitra, dan perlu disepakati berdasarkan satuan tiap barang.
 
 ## Menjalankan dan menguji
 

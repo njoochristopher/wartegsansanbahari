@@ -140,7 +140,9 @@ class _DashboardOverviewState extends State<_DashboardOverview> {
 
   @override
   Widget build(BuildContext context) {
-    final lowStock = _stok.where((item) => item.jumlah <= 5).length;
+    final lowStock = _stok
+        .where((item) => item.jumlah <= BahanBakuModel.batasStokMenipis)
+        .length;
     final omzet = _transaksi.fold<double>(
       0,
       (total, transaksi) => total + transaksi.totalHarga,
@@ -190,7 +192,7 @@ class _DashboardOverviewState extends State<_DashboardOverview> {
           ),
           _SummaryCard(
             icon: Icons.warning_amber_outlined,
-            label: 'Stok perlu diperiksa (≤ 5)',
+            label: 'Stok perlu diperiksa',
             value: _loading ? '...' : '$lowStock',
           ),
           _SummaryCard(
@@ -230,10 +232,7 @@ class _SummaryCard extends StatelessWidget {
       child: ListTile(
         leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
         title: Text(label),
-        trailing: Text(
-          value,
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
+        trailing: Text(value, style: Theme.of(context).textTheme.titleLarge),
       ),
     );
   }
