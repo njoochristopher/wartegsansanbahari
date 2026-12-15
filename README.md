@@ -91,6 +91,7 @@ Pengujian terotomasi memakai widget test dan `MockClient`, sehingga menguji tamp
 | Membaca daftar bahan | JSON dipetakan ke model tanpa token autentikasi | `test/api_services_test.dart` |
 | Menambah dan mengubah stok | Metode, endpoint, dan payload JSON sesuai kontrak | `test/api_services_test.dart` |
 | Menghapus stok | `DELETE /bahan-baku/{id}` dikirim tanpa autentikasi | `test/api_services_test.dart` |
+| Membaca, menambah, mengubah, dan menghapus transaksi | Metode, endpoint, payload, dan respons sukses sesuai kontrak | `test/api_services_test.dart` |
 | Jumlah stok nol | Form menampilkan status “Stok habis” | `test/stock_form_test.dart` |
 
-Uji alur end-to-end dengan server nyata, pemeriksaan screenshot emulator/perangkat, dan umpan balik stakeholder belum dilakukan. Jangan menganggap rancangan skema atau kontrak di atas sebagai hasil konfirmasi stakeholder; validasikan endpoint dan wireframe bersama pemilik warteg sebelum rilis.
+`MockClient` hanya mensimulasikan respons API untuk menguji kontrak aplikasi; hasilnya bukan bukti koneksi ke database sungguhan atau validasi langsung oleh perwakilan mitra Eka Murni. Uji alur end-to-end dengan server nyata, pemeriksaan screenshot emulator/perangkat, dan umpan balik stakeholder belum dilakukan. Jangan menganggap rancangan skema atau kontrak di atas sebagai hasil konfirmasi stakeholder; validasikan endpoint dan wireframe bersama pemilik warteg sebelum rilis.

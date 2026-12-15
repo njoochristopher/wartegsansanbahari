@@ -138,4 +138,46 @@ void main() {
     expect(requests.last.url.path, '/transaksi');
     expect(jsonDecode(requests.last.body), cash.toJson());
   });
+
+  test('memperbarui dan menghapus transaksi melalui API', () async {
+    final requests = <http.Request>[];
+    final service = ApiService(
+      client: MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'DELETE') {
+          return http.Response('', 204);
+        }
+        return http.Response(
+          jsonEncode({'data': jsonDecode(request.body)}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    const transaksi = TransaksiModel(
+      id: '5',
+      namaMenu: 'Nasi Ayam',
+      jumlah: 2,
+      totalHarga: 36000,
+      tanggal: '2026-12-15',
+      metodePembayaran: 'qris',
+      qrisPayload: '000201QRISTEST',
+    );
+
+    await service.updateTransaksi(transaksi);
+    await service.deleteTransaksi(transaksi.id);
+
+    expect(requests.map((request) => request.method), ['PUT', 'DELETE']);
+    expect(requests.map((request) => request.url.path), [
+      '/transaksi/5',
+      '/transaksi/5',
+    ]);
+    expect(jsonDecode(requests.first.body), transaksi.toJson());
+    expect(
+      requests.every(
+        (request) => !request.headers.containsKey('authorization'),
+      ),
+      isTrue,
+    );
+  });
 }
