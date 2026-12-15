@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../models/transaksi.dart';
 import '../services/api_services.dart';
@@ -137,7 +138,8 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
                       title: Text(item.namaMenu),
                       subtitle: Text(
                         '${item.tanggal}  |  ${item.jumlah} porsi'
-                        '  |  Rp ${item.totalHarga.toStringAsFixed(0)}',
+                        '  |  Rp ${item.totalHarga.toStringAsFixed(0)}'
+                        '  |  ${item.metodePembayaran == 'qris' ? 'QRIS' : 'Cash'}',
                       ),
                       trailing: PopupMenuButton<String>(
                         onSelected: (action) {
@@ -178,6 +180,8 @@ class _TransaksiFormState extends State<_TransaksiForm> {
   late final TextEditingController _jumlah;
   late final TextEditingController _totalHarga;
   late final TextEditingController _tanggal;
+  late final TextEditingController _qrisPayload;
+  String _metodePembayaran = 'cash';
 
   @override
   void initState() {
@@ -192,6 +196,12 @@ class _TransaksiFormState extends State<_TransaksiForm> {
     _tanggal = TextEditingController(
       text: widget.item?.tanggal ?? _todayAsIsoDate(),
     );
+    _qrisPayload = TextEditingController(
+      text: widget.item?.qrisPayload ?? '',
+    );
+    _metodePembayaran = widget.item?.metodePembayaran == 'qris'
+        ? 'qris'
+        : 'cash';
   }
 
   @override
@@ -200,6 +210,7 @@ class _TransaksiFormState extends State<_TransaksiForm> {
     _jumlah.dispose();
     _totalHarga.dispose();
     _tanggal.dispose();
+    _qrisPayload.dispose();
     super.dispose();
   }
 
@@ -215,17 +226,68 @@ class _TransaksiFormState extends State<_TransaksiForm> {
     _tanggal.text = _isoDate(selected);
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final transaksi = TransaksiModel(
+      id: widget.item?.id ?? '',
+      namaMenu: _namaMenu.text.trim(),
+      jumlah: int.parse(_jumlah.text),
+      totalHarga: double.parse(_totalHarga.text),
+      tanggal: _tanggal.text,
+      metodePembayaran: _metodePembayaran,
+      qrisPayload: _metodePembayaran == 'qris'
+          ? _qrisPayload.text.trim()
+          : null,
+    );
+
+    if (_metodePembayaran == 'qris') {
+      final paid = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Pembayaran QRIS'),
+          content: SizedBox(
+            width: 280,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                QrImageView(
+                  data: _qrisPayload.text.trim(),
+                  version: QrVersions.auto,
+                  size: 220,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Rp ${transaksi.totalHarga.toStringAsFixed(0)}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Pindai QRIS, lalu konfirmasi setelah pembayaran diterima.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Pembayaran diterima'),
+            ),
+          ],
+        ),
+      );
+      if (paid != true || !mounted) return;
+    }
+
     Navigator.pop(
       context,
-      TransaksiModel(
-        id: widget.item?.id ?? '',
-        namaMenu: _namaMenu.text.trim(),
-        jumlah: int.parse(_jumlah.text),
-        totalHarga: double.parse(_totalHarga.text),
-        tanggal: _tanggal.text,
-      ),
+      transaksi,
     );
   }
 
@@ -307,6 +369,37 @@ class _TransaksiFormState extends State<_TransaksiForm> {
                   ? 'Pilih tanggal yang valid'
                   : null,
             ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              initialValue: _metodePembayaran,
+              decoration: const InputDecoration(
+                labelText: 'Metode pembayaran',
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'cash', child: Text('Cash / Tunai')),
+                DropdownMenuItem(value: 'qris', child: Text('QRIS')),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() => _metodePembayaran = value);
+              },
+            ),
+            if (_metodePembayaran == 'qris') ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _qrisPayload,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Kode QRIS merchant',
+                  hintText: 'Tempel payload QRIS yang diterbitkan merchant',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Kode QRIS wajib diisi'
+                    : null,
+              ),
+            ],
             const SizedBox(height: 16),
             FilledButton(onPressed: _submit, child: const Text('Simpan')),
           ],

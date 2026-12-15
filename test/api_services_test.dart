@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wartegsansanbahari/models/bahanbaku.dart';
+import 'package:wartegsansanbahari/models/transaksi.dart';
 import 'package:wartegsansanbahari/services/api_services.dart';
 
 void main() {
@@ -85,5 +86,56 @@ void main() {
     expect(received.method, 'DELETE');
     expect(received.url.path, '/bahan-baku/12');
     expect(received.headers.containsKey('authorization'), isFalse);
+  });
+
+  test('membaca dan mengirim metode pembayaran transaksi', () async {
+    final requests = <http.Request>[];
+    final service = ApiService(
+      client: MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'GET') {
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {
+                  'id': 5,
+                  'nama_menu': 'Nasi Ayam',
+                  'jumlah': 1,
+                  'total_harga': 18000,
+                  'tanggal': '2026-12-15',
+                  'metode_pembayaran': 'qris',
+                  'qris_payload': '000201QRISTEST',
+                },
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          jsonEncode({'data': jsonDecode(request.body)}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    final items = await service.getTransaksi();
+    expect(items.single.metodePembayaran, 'qris');
+    expect(items.single.qrisPayload, '000201QRISTEST');
+
+    const cash = TransaksiModel(
+      id: '',
+      namaMenu: 'Es Teh',
+      jumlah: 1,
+      totalHarga: 5000,
+      tanggal: '2026-12-15',
+      metodePembayaran: 'cash',
+    );
+    await service.createTransaksi(cash);
+
+    expect(requests.last.method, 'POST');
+    expect(requests.last.url.path, '/transaksi');
+    expect(jsonDecode(requests.last.body), cash.toJson());
   });
 }

@@ -5,6 +5,8 @@ class TransaksiModel {
     required this.jumlah,
     required this.totalHarga,
     required this.tanggal,
+    this.metodePembayaran = 'cash',
+    this.qrisPayload,
   });
 
   final String id;
@@ -12,6 +14,8 @@ class TransaksiModel {
   final int jumlah;
   final double totalHarga;
   final String tanggal;
+  final String metodePembayaran;
+  final String? qrisPayload;
 
   factory TransaksiModel.fromJson(Map<String, dynamic> json) {
     return TransaksiModel(
@@ -23,6 +27,12 @@ class TransaksiModel {
           ) ??
           0,
       tanggal: (json['tanggal'] ?? json['date'] ?? '').toString(),
+      metodePembayaran: (json['metode_pembayaran'] ??
+              json['metodePembayaran'] ??
+              'cash')
+          .toString(),
+      qrisPayload: json['qris_payload']?.toString() ??
+          json['qrisPayload']?.toString(),
     );
   }
 
@@ -32,5 +42,8 @@ class TransaksiModel {
     'jumlah': jumlah,
     'total_harga': totalHarga,
     'tanggal': tanggal,
+    'metode_pembayaran': metodePembayaran,
+    if (qrisPayload != null && qrisPayload!.trim().isNotEmpty)
+      'qris_payload': qrisPayload,
   };
 }

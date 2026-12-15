@@ -40,7 +40,9 @@ CREATE TABLE transaksi (
     nama_menu   VARCHAR(120) NOT NULL,
     jumlah      INTEGER NOT NULL CHECK (jumlah > 0),
     total_harga DECIMAL(12, 2) NOT NULL CHECK (total_harga >= 0),
-    tanggal     DATE NOT NULL
+    tanggal     DATE NOT NULL,
+    metode_pembayaran VARCHAR(10) NOT NULL DEFAULT 'cash',
+    qris_payload TEXT NULL
 );
 ```
 
@@ -51,7 +53,7 @@ CREATE TABLE transaksi (
 | Ubah stok | `PUT /bahan-baku/{id}` | field bahan baku yang diperbarui |
 | Hapus stok | `DELETE /bahan-baku/{id}` | respons sukses, termasuk respons kosong |
 | Daftar transaksi | `GET /transaksi` | `{ "data": [{ "id": 1, "nama_menu": "Nasi Ayam", "jumlah": 2, "total_harga": 30000, "tanggal": "2026-12-14" }] }` |
-| Tambah transaksi | `POST /transaksi` | `{ "nama_menu": "Nasi Ayam", "jumlah": 2, "total_harga": 30000, "tanggal": "2026-12-14" }` |
+| Tambah transaksi | `POST /transaksi` | `{ "nama_menu": "Nasi Ayam", "jumlah": 2, "total_harga": 30000, "tanggal": "2026-12-14", "metode_pembayaran": "qris", "qris_payload": "payload-qriserver-merchant" }` |
 | Ubah transaksi | `PUT /transaksi/{id}` | field transaksi yang diperbarui |
 | Hapus transaksi | `DELETE /transaksi/{id}` | respons sukses, termasuk respons kosong |
 
