@@ -141,16 +141,24 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
                         '  |  Rp ${item.totalHarga.toStringAsFixed(0)}'
                         '  |  ${item.metodePembayaran == 'qris' ? 'QRIS' : 'Cash'}',
                       ),
-                      trailing: PopupMenuButton<String>(
-                        onSelected: (action) {
-                          if (action == 'edit') _editItem(item);
-                          if (action == 'delete') _deleteItem(item);
-                        },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'edit', child: Text('Ubah')),
-                          PopupMenuItem(value: 'delete', child: Text('Hapus')),
-                        ],
-                      ),
+                      trailing: item.sumber == 'pelanggan'
+                          ? const Chip(label: Text('Pelanggan'))
+                          : PopupMenuButton<String>(
+                              onSelected: (action) {
+                                if (action == 'edit') _editItem(item);
+                                if (action == 'delete') _deleteItem(item);
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'edit',
+                                  child: Text('Ubah'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text('Hapus'),
+                                ),
+                              ],
+                            ),
                     ),
                   );
                 },
@@ -196,9 +204,7 @@ class _TransaksiFormState extends State<_TransaksiForm> {
     _tanggal = TextEditingController(
       text: widget.item?.tanggal ?? _todayAsIsoDate(),
     );
-    _qrisPayload = TextEditingController(
-      text: widget.item?.qrisPayload ?? '',
-    );
+    _qrisPayload = TextEditingController(text: widget.item?.qrisPayload ?? '');
     _metodePembayaran = widget.item?.metodePembayaran == 'qris'
         ? 'qris'
         : 'cash';
@@ -285,10 +291,7 @@ class _TransaksiFormState extends State<_TransaksiForm> {
       if (paid != true || !mounted) return;
     }
 
-    Navigator.pop(
-      context,
-      transaksi,
-    );
+    Navigator.pop(context, transaksi);
   }
 
   @override

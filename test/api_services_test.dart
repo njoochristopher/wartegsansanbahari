@@ -34,6 +34,65 @@ void main() {
     expect(items.single.jumlah, 0);
   });
 
+  test(
+    'membaca menu dan mengirim pesanan dengan ID serta jumlah porsi',
+    () async {
+      final requests = <http.Request>[];
+      final service = ApiService(
+        client: MockClient((request) async {
+          requests.add(request);
+          if (request.method == 'GET') {
+            return http.Response(
+              jsonEncode({
+                'data': [
+                  {
+                    'id': 1,
+                    'nama': 'Nasi',
+                    'harga': 10000,
+                    'porsi_tersedia': 5,
+                    'bahan': [],
+                  },
+                ],
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'data': {
+                'id': 7,
+                'nama_menu': 'Nasi',
+                'jumlah': 2,
+                'total_harga': 20000,
+                'tanggal': '2026-12-16',
+                'metode_pembayaran': 'cash',
+                'sumber': 'pelanggan',
+              },
+            }),
+            201,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+
+      final menu = await service.getMenu();
+      final order = await service.createPesanan(menuId: 1, jumlah: 2);
+
+      expect(menu.single.nama, 'Nasi');
+      expect(menu.single.harga, 10000);
+      expect(menu.single.porsiTersedia, 5);
+      expect(requests.map((request) => request.url.path), [
+        '/menu',
+        '/pesanan',
+      ]);
+      expect(requests.last.method, 'POST');
+      expect(jsonDecode(requests.last.body), {'menu_id': 1, 'jumlah': 2});
+      expect(order.totalHarga, 20000);
+      expect(order.sumber, 'pelanggan');
+    },
+  );
+
   test('mengirim data stok saat membuat dan memperbarui bahan baku', () async {
     final requests = <http.Request>[];
     final service = ApiService(

@@ -4,18 +4,40 @@ import 'dart:async';
 import 'package:http/http.dart' as http;
 
 import '../models/bahanbaku.dart';
+import '../models/menu.dart';
 import '../models/transaksi.dart';
 
 class ApiService {
-  // Use 10.0.2.2 instead of 127.0.0.1 on the Android emulator.
-  static const String baseUrl = 'http://127.0.0.1:8000';
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://127.0.0.1:8000',
+  );
   static const String bahanBakuPath = '/bahan-baku';
+  static const String menuPath = '/menu';
+  static const String pesananPath = '/pesanan';
   static const String transaksiPath = '/transaksi';
   static const Duration timeout = Duration(seconds: 15);
 
   ApiService({http.Client? client}) : _client = client ?? http.Client();
 
   final http.Client _client;
+
+  Future<List<MenuModel>> getMenu() async {
+    final body = await _request('GET', menuPath);
+    return _listFromBody(body).map(MenuModel.fromJson).toList(growable: false);
+  }
+
+  Future<TransaksiModel> createPesanan({
+    required int menuId,
+    required int jumlah,
+  }) async {
+    final body = await _request(
+      'POST',
+      pesananPath,
+      payload: {'menu_id': menuId, 'jumlah': jumlah},
+    );
+    return TransaksiModel.fromJson(_objectFromBody(body));
+  }
 
   Future<List<BahanBakuModel>> getBahanBaku() async {
     final body = await _request('GET', bahanBakuPath);

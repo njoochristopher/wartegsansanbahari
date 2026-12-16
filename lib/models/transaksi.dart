@@ -7,6 +7,7 @@ class TransaksiModel {
     required this.tanggal,
     this.metodePembayaran = 'cash',
     this.qrisPayload,
+    this.sumber = 'manual',
   });
 
   final String id;
@@ -16,23 +17,28 @@ class TransaksiModel {
   final String tanggal;
   final String metodePembayaran;
   final String? qrisPayload;
+  final String sumber;
 
   factory TransaksiModel.fromJson(Map<String, dynamic> json) {
     return TransaksiModel(
       id: (json['id'] ?? '').toString(),
-      namaMenu: (json['nama_menu'] ?? json['namaMenu'] ?? json['menu'] ?? '').toString(),
-      jumlah: int.tryParse((json['jumlah'] ?? json['quantity'] ?? 0).toString()) ?? 0,
-      totalHarga: double.tryParse(
+      namaMenu: (json['nama_menu'] ?? json['namaMenu'] ?? json['menu'] ?? '')
+          .toString(),
+      jumlah:
+          int.tryParse((json['jumlah'] ?? json['quantity'] ?? 0).toString()) ??
+          0,
+      totalHarga:
+          double.tryParse(
             (json['total_harga'] ?? json['totalHarga'] ?? 0).toString(),
           ) ??
           0,
       tanggal: (json['tanggal'] ?? json['date'] ?? '').toString(),
-      metodePembayaran: (json['metode_pembayaran'] ??
-              json['metodePembayaran'] ??
-              'cash')
-          .toString(),
-      qrisPayload: json['qris_payload']?.toString() ??
-          json['qrisPayload']?.toString(),
+      metodePembayaran:
+          (json['metode_pembayaran'] ?? json['metodePembayaran'] ?? 'cash')
+              .toString(),
+      qrisPayload:
+          json['qris_payload']?.toString() ?? json['qrisPayload']?.toString(),
+      sumber: (json['sumber'] ?? 'manual').toString(),
     );
   }
 

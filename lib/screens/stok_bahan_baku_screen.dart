@@ -97,7 +97,7 @@ class _StokBahanBakuScreenState extends State<StokBahanBakuScreen> {
   }
 
   Future<void> _restockItem(BahanBakuModel item) async {
-    final amount = await showDialog<int>(
+    final amount = await showDialog<double>(
       context: context,
       builder: (_) => const _RestockDialog(),
     );
@@ -114,7 +114,9 @@ class _StokBahanBakuScreenState extends State<StokBahanBakuScreen> {
       );
       await _loadItems();
       if (mounted) {
-        _showMessage('${item.nama} bertambah $amount ${item.satuan}');
+        _showMessage(
+          '${item.nama} bertambah ${_formatQuantity(amount)} ${item.satuan}',
+        );
       }
     } catch (error) {
       if (mounted) _showMessage(_errorText(error), isError: true);
@@ -205,7 +207,7 @@ class _StokBahanBakuScreenState extends State<StokBahanBakuScreen> {
                     ),
                     title: Text(item.nama),
                     subtitle: Text(
-                      'Jumlah: ${item.jumlah} ${item.satuan}'
+                      'Jumlah: ${item.jumlahTampilan} ${item.satuan}'
                       '${isOutOfStock
                           ? ' - STOK HABIS'
                           : isLow
@@ -268,13 +270,13 @@ class _RestockDialogState extends State<_RestockDialog> {
         child: TextFormField(
           controller: _amount,
           autofocus: true,
-          keyboardType: TextInputType.number,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: const InputDecoration(
             labelText: 'Jumlah yang dibeli',
             helperText: 'Jumlah ini akan ditambahkan ke stok saat ini',
           ),
           validator: (value) {
-            final amount = int.tryParse(value ?? '');
+            final amount = double.tryParse(value ?? '');
             if (amount == null || amount <= 0) {
               return 'Masukkan jumlah lebih dari 0';
             }
@@ -290,7 +292,7 @@ class _RestockDialogState extends State<_RestockDialog> {
         FilledButton(
           onPressed: () {
             if (_formKey.currentState?.validate() ?? false) {
-              Navigator.pop(context, int.parse(_amount.text));
+              Navigator.pop(context, double.parse(_amount.text));
             }
           },
           child: const Text('Tambah ke stok'),
@@ -323,3 +325,10 @@ class _ErrorState extends StatelessWidget {
 
 String _errorText(Object error) =>
     error.toString().replaceFirst('Exception: ', '');
+
+String _formatQuantity(double value) => value == value.truncateToDouble()
+    ? value.toInt().toString()
+    : value
+          .toStringAsFixed(6)
+          .replaceFirst(RegExp(r'0+$'), '')
+          .replaceFirst(RegExp(r'\.$'), '');

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/bahanbaku.dart';
 import '../models/transaksi.dart';
 import '../services/api_services.dart';
+import 'menu_pelanggan_screen.dart';
 import 'stok_bahan_baku_screen.dart';
 import 'transaksi_screen.dart';
 
@@ -21,9 +22,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final pages = [
       const _DashboardOverview(),
       const StokBahanBakuScreen(),
+      const MenuPelangganScreen(),
       const TransaksiScreen(),
     ];
-    const titles = ['Ringkasan Operasional', 'Stok Bahan Baku', 'Transaksi'];
+    const titles = [
+      'Ringkasan Operasional',
+      'Stok Bahan Baku',
+      'Menu Pelanggan',
+      'Transaksi',
+    ];
 
     return Scaffold(
       appBar: AppBar(title: Text(titles[_selectedIndex])),
@@ -43,6 +50,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             icon: Icon(Icons.inventory_2_outlined),
             selectedIcon: Icon(Icons.inventory_2),
             label: 'Stok',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.restaurant_menu_outlined),
+            selectedIcon: Icon(Icons.restaurant_menu),
+            label: 'Menu',
           ),
           NavigationDestination(
             icon: Icon(Icons.receipt_long_outlined),

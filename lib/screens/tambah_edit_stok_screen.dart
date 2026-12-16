@@ -66,7 +66,7 @@ class _TambahEditStokScreenState extends State<TambahEditStokScreen> {
     final existing = widget.item;
     _nama = TextEditingController(text: existing?.nama ?? '');
     _jumlah = TextEditingController(
-      text: existing == null ? '' : '${existing.jumlah}',
+      text: existing == null ? '' : existing.jumlahTampilan,
     );
     _satuan = TextEditingController(text: existing?.satuan ?? '');
     _category = _categoryFor(existing?.nama);
@@ -121,7 +121,7 @@ class _TambahEditStokScreenState extends State<TambahEditStokScreen> {
       BahanBakuModel(
         id: widget.item?.id ?? '',
         nama: name,
-        jumlah: int.parse(_jumlah.text),
+        jumlah: double.parse(_jumlah.text),
         satuan: _satuan.text.trim(),
       ),
     );
@@ -129,7 +129,7 @@ class _TambahEditStokScreenState extends State<TambahEditStokScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final stockCount = int.tryParse(_jumlah.text);
+    final stockCount = double.tryParse(_jumlah.text);
     final stockStatus = stockCount == 0
         ? 'Stok habis'
         : stockCount != null && stockCount <= BahanBakuModel.batasStokMenipis
@@ -199,14 +199,16 @@ class _TambahEditStokScreenState extends State<TambahEditStokScreen> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _jumlah,
-                keyboardType: TextInputType.number,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Jumlah stok',
                   helperText: 'Isi 0 jika bahan sedang habis',
                 ),
                 onChanged: (_) => setState(() {}),
                 validator: (value) {
-                  final amount = int.tryParse(value ?? '');
+                  final amount = double.tryParse(value ?? '');
                   if (amount == null || amount < 0) {
                     return 'Masukkan jumlah yang valid';
                   }
