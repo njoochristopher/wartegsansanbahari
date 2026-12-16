@@ -7,6 +7,7 @@ class TransaksiModel {
     required this.tanggal,
     this.metodePembayaran = 'cash',
     this.qrisPayload,
+    this.statusPembayaran = 'lunas',
     this.sumber = 'manual',
   });
 
@@ -17,6 +18,7 @@ class TransaksiModel {
   final String tanggal;
   final String metodePembayaran;
   final String? qrisPayload;
+  final String statusPembayaran;
   final String sumber;
 
   factory TransaksiModel.fromJson(Map<String, dynamic> json) {
@@ -38,6 +40,9 @@ class TransaksiModel {
               .toString(),
       qrisPayload:
           json['qris_payload']?.toString() ?? json['qrisPayload']?.toString(),
+      statusPembayaran:
+          (json['status_pembayaran'] ?? json['statusPembayaran'] ?? 'lunas')
+              .toString(),
       sumber: (json['sumber'] ?? 'manual').toString(),
     );
   }
@@ -49,6 +54,7 @@ class TransaksiModel {
     'total_harga': totalHarga,
     'tanggal': tanggal,
     'metode_pembayaran': metodePembayaran,
+    'status_pembayaran': statusPembayaran,
     if (qrisPayload != null && qrisPayload!.trim().isNotEmpty)
       'qris_payload': qrisPayload,
   };

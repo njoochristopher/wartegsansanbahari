@@ -139,7 +139,8 @@ class _TransaksiScreenState extends State<TransaksiScreen> {
                       subtitle: Text(
                         '${item.tanggal}  |  ${item.jumlah} porsi'
                         '  |  Rp ${item.totalHarga.toStringAsFixed(0)}'
-                        '  |  ${item.metodePembayaran == 'qris' ? 'QRIS' : 'Cash'}',
+                        '  |  ${item.metodePembayaran == 'qris' ? 'QRIS' : 'Cash'}'
+                        '  |  ${item.statusPembayaran == 'lunas' ? 'Lunas' : 'Menunggu konfirmasi'}',
                       ),
                       trailing: item.sumber == 'pelanggan'
                           ? const Chip(label: Text('Pelanggan'))
@@ -190,6 +191,7 @@ class _TransaksiFormState extends State<_TransaksiForm> {
   late final TextEditingController _tanggal;
   late final TextEditingController _qrisPayload;
   String _metodePembayaran = 'cash';
+  String _statusPembayaran = 'lunas';
 
   @override
   void initState() {
@@ -208,6 +210,7 @@ class _TransaksiFormState extends State<_TransaksiForm> {
     _metodePembayaran = widget.item?.metodePembayaran == 'qris'
         ? 'qris'
         : 'cash';
+    _statusPembayaran = widget.item?.statusPembayaran ?? 'lunas';
   }
 
   @override
@@ -242,12 +245,13 @@ class _TransaksiFormState extends State<_TransaksiForm> {
       totalHarga: double.parse(_totalHarga.text),
       tanggal: _tanggal.text,
       metodePembayaran: _metodePembayaran,
+      statusPembayaran: _statusPembayaran,
       qrisPayload: _metodePembayaran == 'qris'
           ? _qrisPayload.text.trim()
           : null,
     );
 
-    if (_metodePembayaran == 'qris') {
+    if (_metodePembayaran == 'qris' && _statusPembayaran == 'lunas') {
       final paid = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
@@ -386,6 +390,25 @@ class _TransaksiFormState extends State<_TransaksiForm> {
               onChanged: (value) {
                 if (value == null) return;
                 setState(() => _metodePembayaran = value);
+              },
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: _statusPembayaran,
+              decoration: const InputDecoration(
+                labelText: 'Status pembayaran',
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: 'pending',
+                  child: Text('Menunggu konfirmasi'),
+                ),
+                DropdownMenuItem(value: 'lunas', child: Text('Lunas')),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() => _statusPembayaran = value);
               },
             ),
             if (_metodePembayaran == 'qris') ...[

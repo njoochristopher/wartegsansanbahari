@@ -164,6 +164,7 @@ void main() {
                   'tanggal': '2026-12-15',
                   'metode_pembayaran': 'qris',
                   'qris_payload': '000201QRISTEST',
+                  'status_pembayaran': 'pending',
                 },
               ],
             }),
@@ -182,6 +183,7 @@ void main() {
     final items = await service.getTransaksi();
     expect(items.single.metodePembayaran, 'qris');
     expect(items.single.qrisPayload, '000201QRISTEST');
+    expect(items.single.statusPembayaran, 'pending');
 
     const cash = TransaksiModel(
       id: '',
@@ -196,6 +198,7 @@ void main() {
     expect(requests.last.method, 'POST');
     expect(requests.last.url.path, '/transaksi');
     expect(jsonDecode(requests.last.body), cash.toJson());
+    expect(jsonDecode(requests.last.body)['status_pembayaran'], 'lunas');
   });
 
   test('memperbarui dan menghapus transaksi melalui API', () async {
@@ -238,5 +241,35 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  test('mengonfirmasi pembayaran transaksi melalui API', () async {
+    late http.Request received;
+    final service = ApiService(
+      client: MockClient((request) async {
+        received = request;
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'id': 8,
+              'nama_menu': 'Nasi',
+              'jumlah': 1,
+              'total_harga': 10000,
+              'tanggal': '2026-12-16',
+              'metode_pembayaran': 'qris',
+              'status_pembayaran': 'lunas',
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    final transaction = await service.confirmTransaksiPayment('8');
+
+    expect(received.method, 'POST');
+    expect(received.url.path, '/transaksi/8/konfirmasi');
+    expect(transaction.statusPembayaran, 'lunas');
   });
 }

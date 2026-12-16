@@ -114,7 +114,13 @@ class _DashboardOverviewState extends State<_DashboardOverview> {
     final lowStock = _stok
         .where((item) => item.jumlah <= BahanBakuModel.batasStokMenipis)
         .length;
-    final omzet = _transaksi.fold<double>(
+    final paidTransactions = _transaksi
+        .where((transaksi) => transaksi.statusPembayaran == 'lunas')
+        .toList(growable: false);
+    final pendingTransactions = _transaksi
+        .where((transaksi) => transaksi.statusPembayaran == 'pending')
+        .length;
+    final omzet = paidTransactions.fold<double>(
       0,
       (total, transaksi) => total + transaksi.totalHarga,
     );
@@ -168,8 +174,13 @@ class _DashboardOverviewState extends State<_DashboardOverview> {
             value: _loading ? '...' : '${_transaksi.length}',
           ),
           _SummaryCard(
+            icon: Icons.hourglass_top_outlined,
+            label: 'Menunggu konfirmasi',
+            value: _loading ? '...' : '$pendingTransactions',
+          ),
+          _SummaryCard(
             icon: Icons.payments_outlined,
-            label: 'Omzet dari data transaksi',
+            label: 'Omzet transaksi lunas',
             value: _loading ? '...' : 'Rp ${omzet.toStringAsFixed(0)}',
           ),
           const SizedBox(height: 12),

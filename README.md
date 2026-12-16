@@ -18,7 +18,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Database dibuat otomatis di `backend\wartegsansan.db`. Set `DATABASE_PATH` untuk memakai lokasi database lain. API docs tersedia di `http://127.0.0.1:8000/docs`.
+Skema dan data awal database ada di `backend\schema.sql`; backend menjalankannya saat startup. Database SQLite runtime dibuat otomatis di `backend\wartegsansan.db`. Set `DATABASE_PATH` untuk memakai lokasi database lain. File `.db` runtime tidak dikumpulkan ke GitHub karena isinya berubah saat aplikasi digunakan; `backend\schema.sql` adalah berkas sumber skema dan data awal yang dapat dibuat ulang. Halaman admin tersedia di `http://127.0.0.1:8000/admin`, dan dokumentasi API di `http://127.0.0.1:8000/docs`.
 
 Di terminal lain, jalankan Flutter:
 
@@ -34,41 +34,9 @@ Tes backend: `.\.venv\Scripts\python.exe -m unittest backend.test_main`. Tes Flu
 
 ## Rancangan data dan kontrak API
 
-FastAPI membuat tabel `bahan_baku`, `menu`, `resep`, dan `transaksi` saat pertama dijalankan. Stok menggunakan bilangan desimal agar bahan dalam kg/liter dapat dipakai dalam takaran resep; satuan resep harus sama dengan satuan stok. Pemesanan dan pengurangan stok dijalankan dalam satu transaksi SQLite, sehingga pesanan yang melebihi stok ditolak tanpa mengubah stok.
+FastAPI menjalankan [backend/schema.sql](backend/schema.sql) untuk membuat tabel `bahan_baku`, `menu`, `resep`, dan `transaksi`, serta menambahkan data awal Beras dan menu Nasi. Saat startup, backend juga menambahkan kolom status pembayaran untuk database lama tanpa menghapus datanya. Perintah `IF NOT EXISTS` dan `INSERT OR IGNORE` menjaga data runtime yang sudah ada. Stok menggunakan bilangan desimal agar bahan dalam kg/liter dapat dipakai dalam takaran resep; satuan resep harus sama dengan satuan stok. Pemesanan dan pengurangan stok dijalankan dalam satu transaksi SQLite, sehingga pesanan yang melebihi stok ditolak tanpa mengubah stok.
 
-```sql
-CREATE TABLE bahan_baku (
-    id       INTEGER PRIMARY KEY AUTOINCREMENT,
-    nama     TEXT NOT NULL UNIQUE,
-    jumlah   REAL NOT NULL CHECK (jumlah >= 0),
-    satuan   TEXT NOT NULL
-);
-
-CREATE TABLE menu (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nama TEXT NOT NULL UNIQUE,
-    harga REAL NOT NULL CHECK (harga >= 0),
-    aktif INTEGER NOT NULL DEFAULT 1
-);
-
-CREATE TABLE resep (
-    menu_id INTEGER NOT NULL REFERENCES menu(id),
-    bahan_baku_id INTEGER NOT NULL REFERENCES bahan_baku(id),
-    jumlah REAL NOT NULL CHECK (jumlah > 0),
-    satuan TEXT NOT NULL,
-    PRIMARY KEY (menu_id, bahan_baku_id)
-);
-
-CREATE TABLE transaksi (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nama_menu TEXT NOT NULL,
-    jumlah INTEGER NOT NULL CHECK (jumlah > 0),
-    total_harga REAL NOT NULL CHECK (total_harga >= 0),
-    tanggal TEXT NOT NULL,
-    metode_pembayaran TEXT NOT NULL DEFAULT 'cash',
-    qris_payload TEXT NULL
-);
-```
+Website admin FastAPI menampilkan ringkasan omzet dan daftar transaksi dari database yang sama dengan aplikasi Flutter. Omzet hanya menjumlahkan transaksi berstatus `lunas`; transaksi `pending` ditampilkan terpisah dan tidak dihitung sebagai omzet. Pesanan pelanggan baru berstatus pending. Operator dapat mengonfirmasi pembayaran tunai/QRIS lewat tombol di halaman admin setelah menerima atau memeriksa pembayaran. Versi ini tidak memverifikasi QRIS otomatis melalui payment gateway.
 
 | Operasi | Endpoint | JSON utama |
 | --- | --- | --- |
@@ -76,14 +44,17 @@ CREATE TABLE transaksi (
 | Tambah stok | `POST /bahan-baku` | `{ "nama": "Beras", "jumlah": 5, "satuan": "kg" }` |
 | Ubah stok | `PUT /bahan-baku/{id}` | field bahan baku yang diperbarui |
 | Hapus stok | `DELETE /bahan-baku/{id}` | respons sukses, termasuk respons kosong |
+| Ringkasan pembayaran | `GET /ringkasan` | jumlah transaksi, jumlah lunas/pending, dan omzet transaksi lunas |
+| Website admin | `GET /admin` | halaman ringkasan serta daftar transaksi |
 | Daftar menu & porsi tersedia | `GET /menu` | `{ "data": [{ "id": 1, "nama": "Nasi", "harga": 10000, "porsi_tersedia": 0, "bahan": [{ "nama": "Beras", "jumlah_per_porsi": 0.1, "satuan": "kg" }] }] }` |
 | Buat pesanan pelanggan | `POST /pesanan` | `{ "menu_id": 1, "jumlah": 1 }`; backend memvalidasi dan mengurangi stok |
-| Daftar transaksi | `GET /transaksi` | `{ "data": [{ "id": 1, "nama_menu": "Nasi Ayam", "jumlah": 2, "total_harga": 30000, "tanggal": "2026-12-14" }] }` |
-| Tambah transaksi | `POST /transaksi` | `{ "nama_menu": "Nasi Ayam", "jumlah": 2, "total_harga": 30000, "tanggal": "2026-12-14", "metode_pembayaran": "qris", "qris_payload": "payload-qriserver-merchant" }` |
+| Daftar transaksi | `GET /transaksi` | transaksi termasuk `metode_pembayaran` dan `status_pembayaran` |
+| Tambah transaksi | `POST /transaksi` | `{ "nama_menu": "Nasi Ayam", "jumlah": 2, "total_harga": 30000, "tanggal": "2026-12-14", "metode_pembayaran": "qris", "status_pembayaran": "pending", "qris_payload": "payload-qriserver-merchant" }` |
+| Konfirmasi pembayaran | `POST /transaksi/{id}/konfirmasi` | mengubah status pembayaran menjadi `lunas` |
 | Ubah transaksi | `PUT /transaksi/{id}` | field transaksi yang diperbarui |
 | Hapus transaksi | `DELETE /transaksi/{id}` | respons sukses, termasuk respons kosong |
 
-Backend membungkus respons daftar/objek dengan key `data`; respons error menyertakan `detail`. Pesanan pelanggan dicatat sebagai transaksi tunai. Transaksi yang dibuat pelanggan tidak dapat diubah atau dihapus lewat endpoint transaksi, karena perubahan tersebut akan membuat pencatatan stok tidak sesuai.
+Backend membungkus respons daftar/objek dengan key `data`; respons error menyertakan `detail`. Transaksi memiliki `status_pembayaran` (`lunas` atau `pending`). Pesanan pelanggan dicatat sebagai transaksi tunai pending, lalu operator mengonfirmasi pembayaran melalui website admin atau endpoint konfirmasi. Transaksi pelanggan tetap tidak dapat diubah atau dihapus lewat endpoint transaksi, agar perubahan tidak membuat pencatatan stok tidak sesuai.
 Pencatatan manual melalui `POST /transaksi` hanya mencatat transaksi; endpoint tersebut tidak mengurangi stok. Gunakan `POST /pesanan` untuk penjualan pelanggan yang harus tervalidasi terhadap resep dan stok.
 
 ## Wireframe dan navigasi
@@ -118,6 +89,9 @@ Pengujian Flutter memakai widget test dan `MockClient`; pengujian backend memaka
 | Menampilkan menu dan mencegah pemesanan menu habis | Porsi tersedia ditampilkan dan tombol menu habis nonaktif | `test/menu_pelanggan_test.dart` |
 | Mengirim pesanan | Payload berisi ID menu dan jumlah porsi | `test/api_services_test.dart` |
 | Validasi stok backend | Stok terpotong sesuai resep; pesanan berlebih ditolak tanpa potong stok | `backend/test_main.py` |
+| Omzet dan pembayaran | Hanya transaksi lunas masuk omzet; transaksi pending tidak dihitung | `backend/test_main.py` |
+| Website admin | Halaman ringkasan FastAPI tersaji dari `/admin` | `backend/test_main.py` |
+| Konfirmasi pembayaran | Konfirmasi mengubah transaksi pending menjadi lunas | `backend/test_main.py` |
 | Membaca daftar bahan | JSON dipetakan ke model tanpa token autentikasi | `test/api_services_test.dart` |
 | Menambah dan mengubah stok | Metode, endpoint, dan payload JSON sesuai kontrak | `test/api_services_test.dart` |
 | Menghapus stok | `DELETE /bahan-baku/{id}` dikirim tanpa autentikasi | `test/api_services_test.dart` |

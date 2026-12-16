@@ -80,6 +80,14 @@ class ApiService {
     return TransaksiModel.fromJson(_objectFromBody(body));
   }
 
+  Future<TransaksiModel> confirmTransaksiPayment(String id) async {
+    final body = await _request(
+      'POST',
+      '$transaksiPath/${Uri.encodeComponent(id)}/konfirmasi',
+    );
+    return TransaksiModel.fromJson(_objectFromBody(body));
+  }
+
   Future<TransaksiModel> updateTransaksi(TransaksiModel transaksi) async {
     final body = await _request(
       'PUT',

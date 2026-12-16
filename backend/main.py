@@ -4,10 +4,11 @@ import sqlite3
 from contextlib import asynccontextmanager, contextmanager
 from datetime import date
 from pathlib import Path
-from typing import Annotated, Iterator
+from typing import Annotated, Iterator, Literal
 
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 
@@ -34,58 +35,26 @@ def connect() -> Iterator[sqlite3.Connection]:
 
 def initialize_database() -> None:
     with connect() as connection:
-        connection.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS bahan_baku (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                nama TEXT NOT NULL COLLATE NOCASE UNIQUE,
-                jumlah REAL NOT NULL DEFAULT 0 CHECK (jumlah >= 0),
-                satuan TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS menu (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                nama TEXT NOT NULL UNIQUE,
-                harga REAL NOT NULL CHECK (harga >= 0),
-                aktif INTEGER NOT NULL DEFAULT 1
-            );
-            CREATE TABLE IF NOT EXISTS resep (
-                menu_id INTEGER NOT NULL REFERENCES menu(id) ON DELETE CASCADE,
-                bahan_baku_id INTEGER NOT NULL REFERENCES bahan_baku(id)
-                    ON DELETE RESTRICT,
-                jumlah REAL NOT NULL CHECK (jumlah > 0),
-                satuan TEXT NOT NULL,
-                PRIMARY KEY (menu_id, bahan_baku_id)
-            );
-            CREATE TABLE IF NOT EXISTS transaksi (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                nama_menu TEXT NOT NULL,
-                jumlah INTEGER NOT NULL CHECK (jumlah > 0),
-                total_harga REAL NOT NULL CHECK (total_harga >= 0),
-                tanggal TEXT NOT NULL,
-                metode_pembayaran TEXT NOT NULL DEFAULT 'cash',
-                qris_payload TEXT,
-                sumber TEXT NOT NULL DEFAULT 'manual'
-            );
-            """
-        )
-        connection.execute(
-            "INSERT OR IGNORE INTO bahan_baku (nama, jumlah, satuan) "
-            "VALUES ('Beras', 0, 'kg')"
-        )
-        connection.execute(
-            "INSERT OR IGNORE INTO menu (nama, harga) VALUES ('Nasi', 10000)"
-        )
-        menu = connection.execute(
-            "SELECT id FROM menu WHERE nama = 'Nasi'"
-        ).fetchone()
-        beras = connection.execute(
-            "SELECT id FROM bahan_baku WHERE nama = 'Beras'"
-        ).fetchone()
-        connection.execute(
-            "INSERT OR IGNORE INTO resep (menu_id, bahan_baku_id, jumlah, satuan) "
-            "VALUES (?, ?, 0.1, 'kg')",
-            (menu["id"], beras["id"]),
-        )
+        schema = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
+        connection.executescript(schema)
+        transaction_columns = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(transaksi)")
+        }
+        if "status_pembayaran" not in transaction_columns:
+            connection.execute(
+                """
+                ALTER TABLE transaksi
+                ADD COLUMN status_pembayaran TEXT NOT NULL DEFAULT 'lunas'
+                CHECK (status_pembayaran IN ('pending', 'lunas'))
+                """
+            )
+            connection.execute(
+                """
+                UPDATE transaksi SET status_pembayaran = 'pending'
+                WHERE sumber = 'pelanggan'
+                """
+            )
 
 
 @asynccontextmanager
@@ -114,8 +83,9 @@ class TransaksiInput(BaseModel):
     jumlah: Annotated[int, Field(gt=0)]
     total_harga: Annotated[float, Field(ge=0)]
     tanggal: date
-    metode_pembayaran: str = "cash"
+    metode_pembayaran: Literal["cash", "qris"] = "cash"
     qris_payload: str | None = None
+    status_pembayaran: Literal["pending", "lunas"] = "lunas"
 
 
 class PesananInput(BaseModel):
@@ -183,6 +153,35 @@ def menu_rows(connection: sqlite3.Connection):
 @app.get("/")
 def health():
     return {"status": "ok", "service": "Warteg Sansan Bahari API"}
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin_dashboard():
+    page = Path(__file__).with_name("admin.html").read_text(encoding="utf-8")
+    return HTMLResponse(page)
+
+
+@app.get("/ringkasan")
+def get_ringkasan():
+    with connect() as connection:
+        row = connection.execute(
+            """
+            SELECT COUNT(*) AS total_transaksi,
+                   SUM(CASE WHEN status_pembayaran = 'lunas' THEN 1 ELSE 0 END)
+                       AS transaksi_lunas,
+                   SUM(CASE WHEN status_pembayaran = 'pending' THEN 1 ELSE 0 END)
+                       AS transaksi_pending,
+                   COALESCE(
+                       SUM(CASE
+                           WHEN status_pembayaran = 'lunas' THEN total_harga
+                           ELSE 0
+                       END),
+                       0
+                   ) AS omzet
+            FROM transaksi
+            """
+        ).fetchone()
+    return envelope(dict(row))
 
 
 @app.get("/bahan-baku")
@@ -299,14 +298,16 @@ def create_pesanan(order: PesananInput):
         cursor = connection.execute(
             """
             INSERT INTO transaksi
-                (nama_menu, jumlah, total_harga, tanggal, metode_pembayaran, sumber)
-            VALUES (?, ?, ?, ?, 'cash', 'pelanggan')
+                (nama_menu, jumlah, total_harga, tanggal, metode_pembayaran,
+                 status_pembayaran, sumber)
+            VALUES (?, ?, ?, ?, 'cash', 'pending', 'pelanggan')
             """,
             (menu["nama"], order.jumlah, total_harga, date.today().isoformat()),
         )
         transaction = connection.execute(
             "SELECT id, nama_menu, jumlah, total_harga, tanggal, "
-            "metode_pembayaran, qris_payload, sumber FROM transaksi WHERE id = ?",
+            "metode_pembayaran, qris_payload, sumber, status_pembayaran "
+            "FROM transaksi WHERE id = ?",
             (cursor.lastrowid,),
         ).fetchone()
     return envelope(
@@ -327,7 +328,8 @@ def get_transaksi():
     with connect() as connection:
         rows = connection.execute(
             "SELECT id, nama_menu, jumlah, total_harga, tanggal, "
-            "metode_pembayaran, qris_payload, sumber FROM transaksi ORDER BY id DESC"
+            "metode_pembayaran, qris_payload, sumber, status_pembayaran "
+            "FROM transaksi ORDER BY id DESC"
         ).fetchall()
     return envelope([dict(row) for row in rows])
 
@@ -338,8 +340,9 @@ def create_transaksi(item: TransaksiInput):
         cursor = connection.execute(
             """
             INSERT INTO transaksi
-                (nama_menu, jumlah, total_harga, tanggal, metode_pembayaran, qris_payload)
-            VALUES (?, ?, ?, ?, ?, ?)
+                (nama_menu, jumlah, total_harga, tanggal, metode_pembayaran,
+                 qris_payload, status_pembayaran)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 item.nama_menu.strip(),
@@ -348,12 +351,35 @@ def create_transaksi(item: TransaksiInput):
                 item.tanggal.isoformat(),
                 item.metode_pembayaran,
                 item.qris_payload,
+                item.status_pembayaran,
             ),
         )
         row = connection.execute(
             "SELECT id, nama_menu, jumlah, total_harga, tanggal, "
-            "metode_pembayaran, qris_payload, sumber FROM transaksi WHERE id = ?",
+            "metode_pembayaran, qris_payload, sumber, status_pembayaran "
+            "FROM transaksi WHERE id = ?",
             (cursor.lastrowid,),
+        ).fetchone()
+    return envelope(dict(row))
+
+
+@app.post("/transaksi/{transaction_id}/konfirmasi")
+def confirm_transaksi_payment(transaction_id: int):
+    with connect() as connection:
+        existing = connection.execute(
+            "SELECT id FROM transaksi WHERE id = ?", (transaction_id,)
+        ).fetchone()
+        if existing is None:
+            raise HTTPException(404, "Transaksi tidak ditemukan")
+        connection.execute(
+            "UPDATE transaksi SET status_pembayaran = 'lunas' WHERE id = ?",
+            (transaction_id,),
+        )
+        row = connection.execute(
+            "SELECT id, nama_menu, jumlah, total_harga, tanggal, "
+            "metode_pembayaran, qris_payload, sumber, status_pembayaran "
+            "FROM transaksi WHERE id = ?",
+            (transaction_id,),
         ).fetchone()
     return envelope(dict(row))
 
@@ -373,7 +399,8 @@ def update_transaksi(transaction_id: int, item: TransaksiInput):
         connection.execute(
             """
             UPDATE transaksi SET nama_menu = ?, jumlah = ?, total_harga = ?,
-                tanggal = ?, metode_pembayaran = ?, qris_payload = ?
+                tanggal = ?, metode_pembayaran = ?, qris_payload = ?,
+                status_pembayaran = ?
             WHERE id = ?
             """,
             (
@@ -383,12 +410,14 @@ def update_transaksi(transaction_id: int, item: TransaksiInput):
                 item.tanggal.isoformat(),
                 item.metode_pembayaran,
                 item.qris_payload,
+                item.status_pembayaran,
                 transaction_id,
             ),
         )
         row = connection.execute(
             "SELECT id, nama_menu, jumlah, total_harga, tanggal, "
-            "metode_pembayaran, qris_payload, sumber FROM transaksi WHERE id = ?",
+            "metode_pembayaran, qris_payload, sumber, status_pembayaran "
+            "FROM transaksi WHERE id = ?",
             (transaction_id,),
         ).fetchone()
     return envelope(dict(row))
