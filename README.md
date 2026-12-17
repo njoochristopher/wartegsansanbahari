@@ -18,7 +18,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Skema dan data awal database ada di `backend\schema.sql`; backend menjalankannya saat startup. Database SQLite runtime dibuat otomatis di `backend\wartegsansan.db`. Set `DATABASE_PATH` untuk memakai lokasi database lain. File `.db` runtime tidak dikumpulkan ke GitHub karena isinya berubah saat aplikasi digunakan; `backend\schema.sql` adalah berkas sumber skema dan data awal yang dapat dibuat ulang. Halaman admin tersedia di `http://127.0.0.1:8000/admin`, dan dokumentasi API di `http://127.0.0.1:8000/docs`.
+Skema dan data awal database ada di `backend\schema.sql`; backend menjalankannya saat startup. Database SQLite runtime dibuat otomatis di `backend\wartegsansan.db`. Set `DATABASE_PATH` untuk memakai lokasi database lain. File `.db` runtime tidak dikumpulkan ke GitHub karena isinya berubah saat aplikasi digunakan; `backend\schema.sql` adalah berkas sumber skema dan data awal yang dapat dibuat ulang. Halaman admin tersedia di `http://10.40.28.94:8000/admin`, dan dokumentasi API/detail endpoint di `http://10.40.28.94:8000/docs`.
 
 Di terminal lain, jalankan Flutter:
 
@@ -28,7 +28,7 @@ flutter test
 flutter run
 ```
 
-Alamat API default adalah `http://127.0.0.1:8000`. Untuk Android Emulator, jalankan `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000`; untuk perangkat fisik, ganti alamat tersebut dengan IP LAN komputer. HTTP tanpa TLS dan API tanpa autentikasi hanya untuk demo lokal/UAS; gunakan HTTPS dan kontrol akses sebelum dipakai di jaringan publik.
+Alamat API default adalah `http://10.40.28.94:8000`. Untuk Android Emulator, jalankan `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000`; untuk perangkat fisik lain, pastikan perangkat berada di jaringan yang sama dan ganti alamat tersebut dengan IP LAN komputer bila IP berubah. HTTP tanpa TLS dan API tanpa autentikasi hanya untuk demo lokal/UAS; gunakan HTTPS dan kontrol akses sebelum dipakai di jaringan publik.
 
 Tes backend: `.\.venv\Scripts\python.exe -m unittest backend.test_main`. Tes Flutter: `flutter test`.
 

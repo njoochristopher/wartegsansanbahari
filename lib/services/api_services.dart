@@ -10,7 +10,7 @@ import '../models/transaksi.dart';
 class ApiService {
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.40.28.94:8000/',
+    defaultValue: 'http://10.40.28.94:8000',
   );
   static const String bahanBakuPath = '/bahan-baku';
   static const String menuPath = '/menu';
